@@ -1,15 +1,23 @@
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import assert from "node:assert/strict";
 
-const out = mkdtempSync(join(tmpdir(), "makefun-"));
-execFileSync(process.execPath, ["main.ts"], { env: { ...process.env, MAKEFUN_OUTPUT_DIR: out } });
-const written = readFileSync(join(out, "entry.txt"), "utf8");
-const expected = readFileSync("entry.txt", "utf8");
+const outputDir = mkdtempSync(join(tmpdir(), "one-percent-excuse-"));
+execFileSync(process.execPath, ["main.ts"], {
+  cwd: new URL(".", import.meta.url),
+  env: { ...process.env, MAKEFUN_OUTPUT_DIR: outputDir },
+  stdio: "pipe",
+});
+
+const written = readFileSync(join(outputDir, "entry.txt"), "utf8");
+const expected = readFileSync(new URL("./entry.txt", import.meta.url), "utf8");
 assert.equal(written, expected);
-const line = written.trim();
-assert.ok(line.length >= 1 && line.length <= 200, `length ${line.length}`);
-assert.ok(!line.includes("\n"), "single line");
-console.log(`ok: ${line.length} chars: ${line}`);
+
+const lines = written.trimEnd().split("\n");
+assert.equal(lines.length, 1, "entry must be exactly one line");
+assert.ok(lines[0].trim().length > 0, "entry must not be blank");
+assert.ok([...lines[0]].length <= 200, "entry must be at most 200 characters");
+
+console.log(`ok: ${[...lines[0]].length} chars`);
